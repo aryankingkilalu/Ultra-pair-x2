@@ -1,0 +1,33 @@
+{
+  "name": "ARYAN-X BOT",
+  "description": "ARYAN-X WhatsApp Bot",
+  "keywords": [
+    "whatsapp",
+    "bot",
+    "node",
+    "heroku"
+  ],
+  "stack": "heroku-26",
+  "buildpacks": [
+    {
+      "url": "https://github.com/heroku/heroku-buildpack-nodejs.git"
+    }
+  ],
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  },
+  "env": {
+    "SESSION_ID": {
+      "description": "ARYAN-X:~ session ID",
+      "required": true
+    }
+  },
+  "addons": [
+    {
+      "plan": "heroku-postgresql"
+    }
+  ]
+}
