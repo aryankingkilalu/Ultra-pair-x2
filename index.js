@@ -1,148 +1,156 @@
-'use strict';
-
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
+  jidNormalizedUser,
+} = require('@whiskeysockets/baileys');
+const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
-const axios = require('axios');
-const AdmZip = require('adm-zip');
-const { spawn } = require('child_process');
+const express = require('express');
+const zlib = require('zlib');
+require('dotenv').config();
 
-const PORT = Number(process.env.PORT) || 3000;
-const WORK_ROOT = path.join(__dirname, '.runtime_bot');
-const BUNDLE_URL = 'https://github.com/adev58285-star/ARYAN-X-ultra-/archive/refs/heads/main.zip';
-const BUNDLE_DIR = path.join(WORK_ROOT, 'ARYAN-X-ultra--main');
-const ENV_PATH = path.join(__dirname, '.env');
+const { connectDatabase } = require('./database');
 
-function getSessionId() {
-  return String(process.env.SESSION_ID || '').trim().replace(/^['"]|['"]$/g, '').trim();
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get('/', (req, res) => {
+  res.status(200).send('ARYAN-MD / TEDDY-XMD-ULTRA Bot is running with PostgreSQL!');
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', service: 'ARYAN-MD' });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[WEB] Listening on port ${PORT}`);
+});
+
+const SESSION_DIR = path.join(__dirname, 'session');
+if (!fs.existsSync(SESSION_DIR)) {
+  fs.mkdirSync(SESSION_DIR, { recursive: true });
 }
 
-function syncEnv() {
-  const sid = getSessionId();
-  if (!fs.existsSync(ENV_PATH)) {
+async function loadSessionFromEnv() {
+  const sessionId = process.env.SESSION_ID;
+  const credsPath = path.join(SESSION_DIR, 'creds.json');
+
+  if (!sessionId || !sessionId.trim()) {
+    console.log('[SESSION] SESSION_ID is not set. Add SESSION_ID in Heroku Config Vars.');
+    return false;
+  }
+
+  try {
+    let payload = sessionId.trim();
+    if (payload.includes('~')) {
+      payload = payload.slice(payload.lastIndexOf('~') + 1).trim();
+    }
+
+    const buf = Buffer.from(payload, 'base64');
+    let jsonStr;
+
     try {
-      fs.writeFileSync(ENV_PATH, `SESSION_ID=${sid}\n`, 'utf8');
-    } catch (_) {}
-  } else {
-    try {
-      const existing = fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/);
-      for (const line of existing) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith('#')) continue;
-        const eq = trimmed.indexOf('=');
-        if (eq > 0) {
-          const k = trimmed.slice(0, eq).trim();
-          const v = trimmed.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
-          if (!process.env[k] && v) process.env[k] = v;
-        }
+      jsonStr = zlib.gunzipSync(buf).toString('utf-8');
+    } catch (_) {
+      try {
+        jsonStr = zlib.inflateSync(buf).toString('utf-8');
+      } catch (__) {
+        jsonStr = buf.toString('utf-8');
       }
-      const activeSid = getSessionId();
-      if (activeSid) {
-        process.env.SESSION_ID = activeSid;
-        const kept = existing.filter((l) => !/^SESSION_ID\s*=/.test(l.trim()));
-        kept.push(`SESSION_ID=${activeSid}`);
-        fs.writeFileSync(ENV_PATH, kept.join('\n').replace(/\n+$/, '\n'), 'utf8');
+    }
+
+    JSON.parse(jsonStr);
+    fs.writeFileSync(credsPath, jsonStr, 'utf-8');
+    console.log('[SESSION] Session credentials saved to session/creds.json');
+    return true;
+  } catch (err) {
+    console.error('[SESSION ERROR] Could not parse SESSION_ID:', err.message);
+    return false;
+  }
+}
+
+async function startBot() {
+  await connectDatabase();
+  await loadSessionFromEnv();
+
+  const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
+  const { version } = await fetchLatestBaileysVersion();
+
+  const sock = makeWASocket({
+    version,
+    logger: pino({ level: 'silent' }),
+    printQRInTerminal: false,
+    auth: {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })),
+    },
+    browser: ['ARYAN-MD', 'Chrome', '1.0.0'],
+    syncFullHistory: false,
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect } = update;
+
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      const shouldReconnect = code !== DisconnectReason.loggedOut;
+      console.log(`[WA] Connection closed (${code || 'unknown'}). Reconnect: ${shouldReconnect}`);
+      if (shouldReconnect) {
+        setTimeout(startBot, 5000);
+      } else {
+        console.log('[WA] Logged out. Generate a fresh SESSION_ID.');
       }
-    } catch (_) {}
-  }
-}
+    } else if (connection === 'open') {
+      console.log('[WA] Connected successfully!');
+      try {
+        const me = jidNormalizedUser(sock.user.id);
+        await sock.sendMessage(me, {
+          text: '*ARYAN-MD Connected!*
 
-function applyCompatibilityFixes() {
-  const sid = getSessionId();
-  if (!fs.existsSync(BUNDLE_DIR)) return;
+Bot is online on Heroku with PostgreSQL (Neon).',
+        });
+      } catch (_) {}
+    }
+  });
 
-  if (sid) {
+  sock.ev.on('messages.upsert', async (m) => {
     try {
-      const innerEnv = path.join(BUNDLE_DIR, '.env');
-      let lines = [];
-      if (fs.existsSync(innerEnv)) {
-        lines = fs.readFileSync(innerEnv, 'utf8').split(/\r?\n/).filter((l) => !/^SESSION_ID\s*=/.test(l.trim()));
+      const msg = m.messages && m.messages[0];
+      if (!msg || !msg.message || msg.key.fromMe) return;
+
+      const body =
+        msg.message.conversation ||
+        msg.message.extendedTextMessage?.text ||
+        '';
+      const prefix = process.env.PREFIX || '.';
+      if (!body.startsWith(prefix)) return;
+
+      const args = body.slice(prefix.length).trim().split(/\s+/);
+      const cmd = (args.shift() || '').toLowerCase();
+      const from = msg.key.remoteJid;
+
+      if (cmd === 'ping') {
+        const t0 = Date.now();
+        const sent = await sock.sendMessage(from, { text: 'Pinging...' }, { quoted: msg });
+        const ms = Date.now() - t0;
+        await sock.sendMessage(from, { text: `*Pong!* 🏓\nSpeed: *${ms}ms*`, edit: sent.key });
+      } else if (cmd === 'alive' || cmd === 'menu') {
+        await sock.sendMessage(from, {
+          text: `*ARYAN-MD* is active!\nPrefix: *${prefix}*\nCommands: *${prefix}ping*, *${prefix}alive*`,
+        }, { quoted: msg });
       }
-      lines.push(`SESSION_ID=${sid}`);
-      fs.writeFileSync(innerEnv, lines.join('\n').replace(/\n+$/, '\n'), 'utf8');
-    } catch (_) {}
-  }
-
-  const innerIndex = path.join(BUNDLE_DIR, 'index.js');
-  if (fs.existsSync(innerIndex)) {
-    try {
-      let src = fs.readFileSync(innerIndex, 'utf8');
-      src = src.replace(/startsWith\(\s*['"]Aryan-X:~['"]\s*\)/g, 'match(/^ARYAN-X:?~?:?/i)');
-      src = src.replace(/startsWith\(\s*['"]ARYAN-X:~['"]\s*\)/g, 'match(/^ARYAN-X:?~?:?/i)');
-      src = src.replace(/\^Aryan-X:~(?!\/i)/g, '^ARYAN-X:~');
-      if (src.includes('async function startTeddyxBot()')) {
-        src = src.replace(/\bstartaryanxBot\b/g, 'startTeddyxBot');
-        src = src.replace(/\bstartAryanxBot\b/g, 'startTeddyxBot');
-      }
-      src = src.replace(/Cleared bad SESSION_ID from \.env file\./g, 'Preserved SESSION_ID in .env file.');
-      fs.writeFileSync(innerIndex, src, 'utf8');
-    } catch (_) {}
-  }
-
-  const sessionServerFile = path.join(BUNDLE_DIR, 'utils', 'aryanDb', 'sessionServer.js');
-  if (fs.existsSync(sessionServerFile)) {
-    try {
-      let ss = fs.readFileSync(sessionServerFile, 'utf8');
-      ss = ss.replace(
-        'process.env.TEDDY_SESSION_SERVER_URL',
-        '(process.env.TEDDY_SESSION_SERVER_URL || process.env.SESSION_SERVER_URL || process.env.ARYAN_SESSION_SERVER_URL)'
-      );
-      fs.writeFileSync(sessionServerFile, ss, 'utf8');
-    } catch (_) {}
-  }
-}
-
-async function prepareBundle() {
-  if (fs.existsSync(BUNDLE_DIR)) {
-    applyCompatibilityFixes();
-    return;
-  }
-  fs.mkdirSync(WORK_ROOT, { recursive: true });
-  const zipFile = path.join(WORK_ROOT, 'bundle.zip');
-  const res = await axios({ url: BUNDLE_URL, method: 'GET', responseType: 'stream' });
-  await new Promise((resolve, reject) => {
-    const out = fs.createWriteStream(zipFile);
-    res.data.pipe(out);
-    out.on('finish', resolve);
-    out.on('error', reject);
-  });
-  new AdmZip(zipFile).extractAllTo(WORK_ROOT, true);
-  if (fs.existsSync(zipFile)) fs.unlinkSync(zipFile);
-  applyCompatibilityFixes();
-}
-
-function startWebListener() {
-  const srv = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, service: 'ARYAN-X BOT' }));
-  });
-  srv.on('error', () => {});
-  srv.listen(PORT, '0.0.0.0', () => {
-    console.log(`[WEB] Listening on port ${PORT}`);
+    } catch (err) {
+      console.error('[MSG ERROR]', err.message);
+    }
   });
 }
 
-async function main() {
-  syncEnv();
-  startWebListener();
-  await prepareBundle();
-
-  const sid = getSessionId();
-  const childEnv = { ...process.env };
-  if (sid) childEnv.SESSION_ID = sid;
-
-  const child = spawn('node', ['index.js'], {
-    cwd: BUNDLE_DIR,
-    stdio: 'inherit',
-    env: childEnv
-  });
-
-  child.on('close', (code) => {
-    console.log(`[BOT] Exited with code ${code}`);
-  });
-}
-
-main().catch((err) => {
+startBot().catch((err) => {
   console.error('[FATAL]', err.message);
-  process.exit(1);
 });
