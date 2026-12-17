@@ -1,33 +1,42 @@
-const {
-  default: makeWASocket,
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
-  jidNormalizedUser,
-} = require('@whiskeysockets/baileys');
-const pino = require('pino');
+const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const express = require('express');
 const zlib = require('zlib');
-require('dotenv').config();
+
+function tryRequire(name) {
+  try {
+    return require(name);
+  } catch (_) {
+    return null;
+  }
+}
+
+const dotenvMod = tryRequire('dotenv');
+if (dotenvMod && typeof dotenvMod.config === 'function') {
+  dotenvMod.config();
+}
 
 const { connectDatabase } = require('./database');
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
-app.get('/', (req, res) => {
-  res.status(200).send('ARYAN-MD / TEDDY-XMD-ULTRA Bot is running with PostgreSQL!');
+// Start HTTP server immediately using Node built-in http so Heroku web dyno never times out or crashes
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', service: 'ARYAN-MD', node: process.version }));
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('ARYAN-MD / TEDDY-XMD-ULTRA Bot server is running!');
 });
 
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', service: 'ARYAN-MD' });
+server.on('error', (err) => {
+  console.error('[WEB ERROR]', err.message);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[WEB] Listening on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[WEB] Listening on port ${PORT} (Node ${process.version})`);
 });
 
 const SESSION_DIR = path.join(__dirname, 'session');
@@ -73,20 +82,45 @@ async function loadSessionFromEnv() {
   }
 }
 
-async function startBot() {
+async function startWhatsApp() {
   await connectDatabase();
   await loadSessionFromEnv();
 
+  const baileysMod = tryRequire('@whiskeysockets/baileys');
+  const pinoMod = tryRequire('pino');
+
+  if (!baileysMod || typeof baileysMod.default !== 'function') {
+    console.log('[WA] Baileys package not installed in node_modules yet; web server remains active.');
+    return;
+  }
+
+  const makeWASocket = baileysMod.default;
+  const {
+    useMultiFileAuthState,
+    DisconnectReason,
+    fetchLatestBaileysVersion,
+    makeCacheableSignalKeyStore,
+    jidNormalizedUser,
+  } = baileysMod;
+
+  const logger = pinoMod ? pinoMod({ level: 'silent' }) : undefined;
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
-  const { version } = await fetchLatestBaileysVersion();
+
+  let version;
+  if (typeof fetchLatestBaileysVersion === 'function') {
+    try {
+      const vRes = await fetchLatestBaileysVersion();
+      version = vRes.version;
+    } catch (_) {}
+  }
 
   const sock = makeWASocket({
-    version,
-    logger: pino({ level: 'silent' }),
+    ...(version ? { version } : {}),
+    ...(logger ? { logger } : {}),
     printQRInTerminal: false,
     auth: {
       creds: state.creds,
-      keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' })),
+      keys: makeCacheableSignalKeyStore ? makeCacheableSignalKeyStore(state.keys, logger) : state.keys,
     },
     browser: ['ARYAN-MD', 'Chrome', '1.0.0'],
     syncFullHistory: false,
@@ -96,24 +130,21 @@ async function startBot() {
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect } = update;
-
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = code !== DisconnectReason.loggedOut;
+      const shouldReconnect = code !== DisconnectReason?.loggedOut;
       console.log(`[WA] Connection closed (${code || 'unknown'}). Reconnect: ${shouldReconnect}`);
       if (shouldReconnect) {
-        setTimeout(startBot, 5000);
+        setTimeout(startWhatsApp, 5000);
       } else {
         console.log('[WA] Logged out. Generate a fresh SESSION_ID.');
       }
     } else if (connection === 'open') {
       console.log('[WA] Connected successfully!');
       try {
-        const me = jidNormalizedUser(sock.user.id);
+        const me = jidNormalizedUser ? jidNormalizedUser(sock.user.id) : sock.user.id;
         await sock.sendMessage(me, {
-          text: '*ARYAN-MD Connected!*
-
-Bot is online on Heroku with PostgreSQL (Neon).',
+          text: '*ARYAN-MD Connected!*\n\nBot is online on Heroku with PostgreSQL (Neon).',
         });
       } catch (_) {}
     }
@@ -151,6 +182,14 @@ Bot is online on Heroku with PostgreSQL (Neon).',
   });
 }
 
-startBot().catch((err) => {
-  console.error('[FATAL]', err.message);
+startWhatsApp().catch((err) => {
+  console.error('[BOT ERROR]', err.message);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[UNCAUGHT]', err.message);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[UNHANDLED]', reason);
 });
