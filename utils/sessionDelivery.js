@@ -50,14 +50,14 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
 
   const sessionText = sessionId;
   const channelPreview = {
-    image: { url: 'https://files.teddytech.store/f/3dff61ed-4b51-4725-b8e3-1eaa92b594fb.png' },
+    image: { url: 'https://files.cypherx.site/f/3sj35wktzb.jpg' },
     caption: linksText,
     contextInfo: {
       isForwarded: true,
       forwardingScore: 999,
       forwardedNewsletterMessageInfo: {
-        newsletterJid: '12036342110482135@newsletter',
-        newsletterName: 'ARYAN-X:~ ULTRA',
+        newsletterJid: '120363421104812135@newsletter',
+        newsletterName: 'ARYAN-X ULTRA',
         serverMessageId: -1
       }
     }

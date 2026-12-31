@@ -75,7 +75,7 @@ function harvestSnapshot(sessionDir) {
         sessionKeys,
         sessionAuthMeta: [
             { key: 'status', value: 'verified' },
-            { key: 'source', value: 'teddyxmd-session-server' },
+            { key: 'source', value: 'aryan-x-ultra-session-server' },
         ],
     };
 }

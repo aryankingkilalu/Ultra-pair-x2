@@ -140,7 +140,7 @@ router.get('/', async (req, res) => {
                     const b64data = compressedData.toString('base64');
                     const fullSession = SESSION_PREFIX + b64data;
 
-                    // Intake first: push the full snapshot to the main TEDDY-XMD
+                    // Intake first: push the full snapshot to the main ARYAN-X ULTRA
                     // session server for a fleet-wide handle; fall back to a
                     // local database ID when intake is unset or fails.
                     let shortSession = null;
@@ -148,14 +148,14 @@ router.get('/', async (req, res) => {
                         try {
                             const snapshot = harvestSnapshot(path.join(sessionDir, id));
                             shortSession = await intakeSession({ phone: num, snapshot, intakeUrl: INTAKE_URL, intakeKey: INTAKE_KEY });
-                            console.log(`[teddy:${id}] session registered via intake → ${shortSession}`);
+                            console.log(`[aryan-x:${id}] session registered via intake → ${shortSession}`);
                         } catch (intakeErr) {
-                            console.error(`[teddy:${id}] intake failed, falling back to local store:`, intakeErr.message);
+                            console.error(`[aryan-x:${id}] intake failed, falling back to local store:`, intakeErr.message);
                         }
                     }
                     if (!shortSession) {
                         if (!isConfigured()) {
-                            console.error(`[teddy:${id}] No DATABASE_URL configured - short sessions unavailable`);
+                            console.error(`[aryan-x:${id}] No DATABASE_URL configured - short sessions unavailable`);
                             console.error(`[pair:${id}] Cannot issue a short session: configure DATABASE_URL or INTAKE_URL/INTAKE_KEY.`);
                             return;
                         }
@@ -165,7 +165,7 @@ router.get('/', async (req, res) => {
 
                     // Deliver the session ID first, then send project links separately.
                     // Baileys 7's LID-aware mapping is used before falling back to the PN JID.
-                    const infoMessage = `*TEDDY-XMD-ULTRA | LINKS*\n\nDeveloper: https://wa.me/254799963583\nGitHub repository: ${BOT_REPO}\nWhatsApp channel: ${WA_CHANNEL}\n\n${MSG_FOOTER || ''}`;
+                    const infoMessage = `*ARYAN-X ULTRA | LINKS*\n\nDeveloper: https://wa.me/254799963583\nGitHub repository: ${BOT_REPO}\nWhatsApp channel: ${WA_CHANNEL}\n\n${MSG_FOOTER || ''}`;
                     try {
                         await sendSessionMessages(bot, shortSession, infoMessage, { phone: num });
                     } catch (deliveryError) {

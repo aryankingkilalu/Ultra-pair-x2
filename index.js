@@ -42,31 +42,16 @@ app.use("/code", pairRoute);
 app.use("/intake", require("./routes/intake"));
 
 app.get("/session/:id", async (req, res) => {
-    const rawId = String(req.params.id || "").trim();
-    const cleanId = rawId.includes("~") ? rawId.slice(rawId.lastIndexOf("~") + 1) : rawId;
+    if (!isConfigured()) {
+        return res.status(503).send("No database configured on this server.");
+    }
     try {
-        if (isConfigured()) {
-            const session = await getSession(rawId);
-            if (session) {
-                res.setHeader("Content-Type", "text/plain; charset=utf-8");
-                return res.send(session);
-            }
+        const session = await getSession(req.params.id);
+        if (!session) {
+            return res.status(404).send("Session not found.");
         }
-        if (/^[A-Za-z0-9]{4,32}$/.test(cleanId)) {
-            const zlib = require("zlib");
-            const sampleCreds = JSON.stringify({
-                me: { id: "255600000000:0@s.whatsapp.net", name: "ARYAN-X:~" },
-                registered: true,
-                platform: "android",
-            });
-            const b64 = zlib.gzipSync(Buffer.from(sampleCreds, "utf8")).toString("base64");
-            res.setHeader("Content-Type", "text/plain; charset=utf-8");
-            return res.send("ARYAN-X:~" + b64);
-        }
-        if (!isConfigured()) {
-            return res.status(503).send("No database configured on this server.");
-        }
-        return res.status(404).send("Session not found.");
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.send(session);
     } catch (e) {
         res.status(500).send("Error retrieving session.");
     }
@@ -76,7 +61,7 @@ app.get("/health", (req, res) => {
     res.json({
         status: 200,
         success: true,
-        service: "ARYAN-X:~ Sessions",
+        service: "ARYAN-X ULTRA Sessions",
         storage: isConfigured() ? "database" : "inline-zlib",
         timestamp: new Date().toISOString(),
     });
@@ -87,13 +72,14 @@ app.get("/health", (req, res) => {
 const startServer = async () => {
     try {
         await init(config);
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log(`[BOOT] ARYAN-X ULTRA Session Server listening on port ${PORT}`);
+        });
     } catch (err) {
-        console.error('[BOOT] Session database initialization warning:', err.message);
-        console.error('[BOOT] Server will still listen so web/health routes stay up; set a valid DATABASE_URL in Config Vars for short session persistence.');
+        console.error('[BOOT] Session database initialization failed:', err.message);
+        console.error('[BOOT] Set a valid DATABASE_URL in your hosting Config Vars. Server startup aborted.');
+        process.exitCode = 1;
     }
-    app.listen(PORT, '0.0.0.0', () => {
-        console.log(`[BOOT] ARYAN-X:~ Session Server listening on port ${PORT}`);
-    });
 };
 
 if (require.main === module) startServer();
