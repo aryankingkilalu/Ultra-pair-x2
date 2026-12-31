@@ -155,12 +155,12 @@ router.get('/', async (req, res) => {
                     }
                     if (!shortSession) {
                         if (!isConfigured()) {
-                            console.error(`[aryan-x:${id}] No DATABASE_URL configured - short sessions unavailable`);
-                            console.error(`[pair:${id}] Cannot issue a short session: configure DATABASE_URL or INTAKE_URL/INTAKE_KEY.`);
-                            return;
+                            console.warn(`[aryan-x:${id}] No DATABASE_URL configured — sending full inline session ID directly`);
+                            shortSession = fullSession;
+                        } else {
+                            const shortId = await saveSession(fullSession);
+                            shortSession = `${SESSION_PREFIX}${shortId}`;
                         }
-                        const shortId = await saveSession(fullSession);
-                        shortSession = `${SESSION_PREFIX}${shortId}`;
                     }
 
                     // Deliver the session ID first, then send project links separately.
@@ -175,7 +175,7 @@ router.get('/', async (req, res) => {
                             console.error(`[pair:${id}] CRITICAL: Session saved but WhatsApp delivery failed. Handle: ${shortSession}; recipients: ${(deliveryError.recipients || []).join(', ')}; reason: ${deliveryError.message}`);
                         }
                     }
-                    await delay(1500);
+                    await delay(5000);
                     try { await bot.ws.close(); } catch (_) {}
                 } catch (sessionError) {
                     console.error(`[pair:${id}] Session processing error:`, sessionError.message);
