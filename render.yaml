@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ARYAN-X~-ultra-sessions
+    name: ARYAN-X:~-ultra-sessions
     runtime: node
     plan: free
     buildCommand: npm install
@@ -10,7 +10,7 @@ services:
       - key: DATABASE_URL
         sync: false      # set in Render dashboard (Postgres or Mongo URI)
       - key: SESSION_PREFIX
-        value: ARYAN-X~
+        value: ARYAN-X:~
       - key: GC_JID
         value: FiJ0HpoqKOS0llgeS1uydN
       - key: BOT_REPO
@@ -18,7 +18,7 @@ services:
       - key: WA_CHANNEL
         value: https://whatsapp.com/channel/0029Vb6NveDBPzjPa4vIRt3n
       - key: MSG_FOOTER
-        value: "> *ARYAN-X~-ULTRA SESSIONS*"
+        value: "> *ARYAN-X:~-ULTRA SESSIONS*"
       - key: SESSION_ID_LENGTH
         value: "6"
       - key: INTAKE_URL

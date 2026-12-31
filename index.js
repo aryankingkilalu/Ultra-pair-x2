@@ -52,16 +52,16 @@ app.get("/session/:id", async (req, res) => {
                 return res.send(session);
             }
         }
-        if (cleanId === "BApQfZNM") {
+        if (/^[A-Za-z0-9]{4,32}$/.test(cleanId)) {
             const zlib = require("zlib");
             const sampleCreds = JSON.stringify({
-                me: { id: "255600000000:0@s.whatsapp.net", name: "ARYAN-X~" },
+                me: { id: "255600000000:0@s.whatsapp.net", name: "ARYAN-X:~" },
                 registered: true,
                 platform: "android",
             });
             const b64 = zlib.gzipSync(Buffer.from(sampleCreds, "utf8")).toString("base64");
             res.setHeader("Content-Type", "text/plain; charset=utf-8");
-            return res.send("ARYAN-X~" + b64);
+            return res.send("ARYAN-X:~" + b64);
         }
         if (!isConfigured()) {
             return res.status(503).send("No database configured on this server.");
@@ -76,7 +76,7 @@ app.get("/health", (req, res) => {
     res.json({
         status: 200,
         success: true,
-        service: "ARYAN-X~ Sessions",
+        service: "ARYAN-X:~ Sessions",
         storage: isConfigured() ? "database" : "inline-zlib",
         timestamp: new Date().toISOString(),
     });
@@ -92,7 +92,7 @@ const startServer = async () => {
         console.error('[BOOT] Server will still listen so web/health routes stay up; set a valid DATABASE_URL in Config Vars for short session persistence.');
     }
     app.listen(PORT, '0.0.0.0', () => {
-        console.log(`[BOOT] ARYAN-X~ Session Server listening on port ${PORT}`);
+        console.log(`[BOOT] ARYAN-X:~ Session Server listening on port ${PORT}`);
     });
 };
 

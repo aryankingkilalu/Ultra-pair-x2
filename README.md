@@ -1,8 +1,8 @@
-# ARYAN-X~-ULTRA Session Server
+# ARYAN-X:~-ULTRA Session Server
 
-WhatsApp session server for the **ARYAN-X~** fleet — pairing-code + QR login, short session IDs only (`ARYAN-X~` + 6 chars), MongoDB or PostgreSQL storage.
+WhatsApp session server for the **ARYAN-X:~** fleet — pairing-code + QR login, short session IDs only (`ARYAN-X:~` + 6 chars), MongoDB or PostgreSQL storage.
 
-> Forked from [mrfr8nk/sessions-server](https://github.com/mrfr8nk/sessions-server) (MIT). Rebranded for ARYAN-X~ — pairing UI retained and WhatsApp transport updated for LID-aware messaging.
+> Forked from [mrfr8nk/sessions-server](https://github.com/mrfr8nk/sessions-server) (MIT). Rebranded for ARYAN-X:~ — pairing UI retained and WhatsApp transport updated for LID-aware messaging.
 
 ## Endpoints
 
@@ -21,14 +21,14 @@ WhatsApp session server for the **ARYAN-X~** fleet — pairing-code + QR login, 
 | Var | Default | Notes |
 |---|---|---|
 | `DATABASE_URL` | **required** | `postgresql://…` (Neon/Supabase/…) or `mongodb(srv)://…` (Atlas). Without it pairing is refused — there is no long-session fallback. |
-| `SESSION_PREFIX` | `ARYAN-X~` | Session ID prefix |
-| `SESSION_ID_LENGTH` | `6` | Random part length of short IDs (4–20). Default gives 13-char handles (`ARYAN-X~abcdef`) |
+| `SESSION_PREFIX` | `ARYAN-X:~` | Session ID prefix |
+| `SESSION_ID_LENGTH` | `6` | Random part length of short IDs (4–20). Default gives 13-char handles (`ARYAN-X:~abcdef`) |
 | `GC_JID` | `FiJ0HpoqKOS0llgeS1uydN` | WhatsApp group invite code auto-joined on pair. Empty = disabled. |
 | `BOT_REPO` | this repo | Sent in a separate follow-up WhatsApp message |
-| `WA_CHANNEL` | ARYAN-X~ channel | Sent in a separate follow-up WhatsApp message |
-| `MSG_FOOTER` | `> *ARYAN-X~-ULTRA SESSIONS*` | Footer on delivered messages |
+| `WA_CHANNEL` | ARYAN-X:~ channel | Sent in a separate follow-up WhatsApp message |
+| `MSG_FOOTER` | `> *ARYAN-X:~-ULTRA SESSIONS*` | Footer on delivered messages |
 | `DEBUG` | `false` | `true` = full per-event pairing logs. Default logs ~4 lines per pairing (code issued, complete, sent, errors). |
-| `INTAKE_URL` | *(empty)* | Optional: main ARYAN-X~ session server intake endpoint (`https://…/v1/intake/session`). When set (with `INTAKE_KEY`), fresh sessions are pushed to the fleet vault and the returned handle works on **any** ARYAN-X~ pairing site. |
+| `INTAKE_URL` | *(empty)* | Optional: main ARYAN-X:~ session server intake endpoint (`https://…/v1/intake/session`). When set (with `INTAKE_KEY`), fresh sessions are pushed to the fleet vault and the returned handle works on **any** ARYAN-X:~ pairing site. |
 | `INTAKE_KEY` | *(empty)* | The main server's `INTAKE_KEY` (sent as Bearer). |
 | `PORT` | `50900` | Listen port |
 
@@ -37,7 +37,7 @@ WhatsApp session server for the **ARYAN-X~** fleet — pairing-code + QR login, 
 ### Render
 1. New → Web Service → connect this repo
 2. Build `npm install` · Start `npm start` · Health check `/health`
-3. Env vars: set `DATABASE_URL` (the rest have ARYAN-X~ defaults)
+3. Env vars: set `DATABASE_URL` (the rest have ARYAN-X:~ defaults)
 4. Or import `render.yaml` (Blueprint) — everything pre-filled
 
 ### Koyeb
@@ -49,7 +49,7 @@ WhatsApp session server for the **ARYAN-X~** fleet — pairing-code + QR login, 
 Deploy button in `app.json`, or:
 ```
 heroku create
-heroku config:set DATABASE_URL=postgres://… SESSION_PREFIX=ARYAN-X~
+heroku config:set DATABASE_URL=postgres://… SESSION_PREFIX=ARYAN-X:~
 git push heroku main
 ```
 
@@ -58,8 +58,8 @@ git push heroku main
 ## Multi-site intake (how the fleet stays connected)
 
 When `INTAKE_URL` + `INTAKE_KEY` are configured, pairing on **this** site
-registers the session in the **main** ARYAN-X~ session server's vault and delivers
-the canonical `ARYAN-X~xxxxxx` handle — the same handle a pairing done on the
+registers the session in the **main** ARYAN-X:~ session server's vault and delivers
+the canonical `ARYAN-X:~xxxxxx` handle — the same handle a pairing done on the
 main site would produce. Bots fetch it by handle exactly as usual, so it does
 not matter which pairing site a user visited. If intake is unset or unreachable,
 the site falls back to its own database IDs.

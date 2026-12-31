@@ -1,5 +1,5 @@
 {
-  "name": "ARYAN-X~-ultra-session-server",
+  "name": "ARYAN-X:~-ultra-session-server",
   "main": "./index.js",
   "type": "commonjs",
   "scripts": {
@@ -25,5 +25,5 @@
     "@innovatorssoft/baileys": "7.4.11"
   },
   "version": "2.0.0",
-  "description": "ARYAN-X~-ULTRA WhatsApp session generator with LID-aware delivery"
+  "description": "ARYAN-X:~-ULTRA WhatsApp session generator with LID-aware delivery"
 }

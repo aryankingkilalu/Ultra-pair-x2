@@ -57,7 +57,7 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
       forwardingScore: 999,
       forwardedNewsletterMessageInfo: {
         newsletterJid: '12036342110482135@newsletter',
-        newsletterName: 'ARYAN-X~ ULTRA',
+        newsletterName: 'ARYAN-X:~ ULTRA',
         serverMessageId: -1
       }
     }
