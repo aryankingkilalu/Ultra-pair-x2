@@ -1,7 +1,7 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/aryanx/home/aryan-x-ultra-session/public_html/
+    - export DEPLOYPATH=/teddyxmd/home/teddyxmd-session/public_html/
     - /bin/cp -R images $DEPLOYPATH
     
 

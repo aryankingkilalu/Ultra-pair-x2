@@ -61,7 +61,7 @@ app.get("/health", (req, res) => {
     res.json({
         status: 200,
         success: true,
-        service: "ARYAN-X ULTRA Sessions",
+        service: "TEDDY-XMD Sessions",
         storage: isConfigured() ? "database" : "inline-zlib",
         timestamp: new Date().toISOString(),
     });
@@ -73,7 +73,7 @@ const startServer = async () => {
     try {
         await init(config);
         app.listen(PORT, '0.0.0.0', () => {
-            console.log(`[BOOT] ARYAN-X ULTRA Session Server listening on port ${PORT}`);
+            console.log(`[BOOT] TEDDY-XMD Session Server listening on port ${PORT}`);
         });
     } catch (err) {
         console.error('[BOOT] Session database initialization failed:', err.message);

@@ -65,7 +65,7 @@ router.get('/session', async (req, res) => {
                             <!DOCTYPE html>
                             <html>
                             <head>
-                                <title>ARYAN-X ULTRA| QR CODE</title>
+                                <title>TEDDY-XMD ULTRA| QR CODE</title>
                                 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
                                 <style>
                                     body {
@@ -169,7 +169,7 @@ router.get('/session', async (req, res) => {
                             </head>
                             <body>
                                 <div class="container">
-                                    <h1>ARYAN-X ULTRA QR CODE</h1>
+                                    <h1>TEDDY-XMD QR CODE</h1>
                                     <div class="qr-container">
                                         <div class="qr-code pulse">
                                             <img src="${qrImage}" alt="QR Code"/>
@@ -251,24 +251,24 @@ router.get('/session', async (req, res) => {
                                 const qrPhone = String(bot.user?.id || '').split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
                                 const snapshot = harvestSnapshot(path.join(sessionDir, id));
                                 shortSession = await intakeSession({ phone: qrPhone, snapshot, intakeUrl: INTAKE_URL, intakeKey: INTAKE_KEY });
-                                console.log(`[aryan-x:qr] session registered via intake → ${shortSession}`);
+                                console.log(`[teddy:qr] session registered via intake → ${shortSession}`);
                             } catch (intakeErr) {
-                                console.error('[aryan-x:qr] intake failed, falling back to local store:', intakeErr.message);
+                                console.error('[teddy:qr] intake failed, falling back to local store:', intakeErr.message);
                             }
                         }
                         if (!shortSession) {
                             if (!isConfigured()) {
-                                console.warn(`[aryan-x:qr] No DATABASE_URL configured — sending full inline session ID directly`);
-                                shortSession = fullSession;
-                            } else {
-                                const shortId = await saveSession(fullSession);
-                                shortSession = `${SESSION_PREFIX}${shortId}`;
+                                console.error('[teddy:qr] No DATABASE_URL configured - short sessions unavailable');
+                                console.error(`[qr:${id}] Cannot issue a short session: configure DATABASE_URL or INTAKE_URL/INTAKE_KEY.`);
+                                return;
                             }
+                            const shortId = await saveSession(fullSession);
+                            shortSession = `${SESSION_PREFIX}${shortId}`;
                         }
     
                         // Send the session ID as message one and project links as message two.
                         const rawSelfJid = String(bot.user?.id || '');
-                        const infoMessage = `*ARYAN-X ULTRA | LINKS*\n\nDeveloper: https://wa.me/254799963583\nGitHub repository: ${BOT_REPO}\nWhatsApp channel: ${WA_CHANNEL}\n\n${MSG_FOOTER || ''}`;
+                        const infoMessage = `*TEDDY-XMD-ULTRA | LINKS*\n\nDeveloper: https://wa.me/254799963583\nGitHub repository: ${BOT_REPO}\nWhatsApp channel: ${WA_CHANNEL}\n\n${MSG_FOOTER || ''}`;
                         try {
                             await sendSessionMessages(bot, shortSession, infoMessage);
                         } catch (deliveryError) {
@@ -278,7 +278,7 @@ router.get('/session', async (req, res) => {
                                 console.error(`[qr:${id}] CRITICAL: Session saved but WhatsApp delivery failed. Self JID: ${rawSelfJid}; recipients: ${(deliveryError.recipients || []).join(', ')}; handle: ${shortSession}; reason: ${deliveryError.message}`);
                             }
                         }
-                        await delay(5000);
+                        await delay(1500);
                         try { await bot.ws.close(); } catch (_) {}
                     } catch (sendError) {
                         console.error("Error sending session:", sendError);

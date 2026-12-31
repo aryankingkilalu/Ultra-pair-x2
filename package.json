@@ -1,11 +1,11 @@
 {
-  "name": "aryan-x-ultra-session-server",
+  "name": "teddy-xmd-ultra-session-server",
   "main": "./index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node index.js",
-    "stop": "pm2 stop aryan-x-ultra-session",
-    "restart": "pm2 restart aryan-x-ultra-session",
+    "stop": "pm2 stop teddyxmd-session",
+    "restart": "pm2 restart teddyxmd-session",
     "test": "node --test"
   },
   "author": "eminentboy11",
@@ -25,5 +25,5 @@
     "@innovatorssoft/baileys": "7.4.11"
   },
   "version": "2.0.0",
-  "description": "ARYAN-X ULTRA WhatsApp session generator with LID-aware delivery"
+  "description": "TEDDY-XMD-ULTRA WhatsApp session generator with LID-aware delivery"
 }

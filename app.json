@@ -1,10 +1,10 @@
 {
-  "name": "ARYAN-X ULTRA Session Server",
-  "description": "ARYAN-X ULTRA WhatsApp session generator and session storage API",
+  "name": "TEDDY-XMD Session Server",
+  "description": "TEDDY-XMD WhatsApp session generator and session storage API",
   "logo": "https://files.catbox.moe/52699c.jpg",
-  "repository": "https://github.com/aryankingkilalu/ARYAN-MD",
+  "repository": "https://github.com/Teddyxmd/TEDDY-XMD",
   "keywords": [
-    "aryan-x-ultra",
+    "teddy-xmd",
     "whatsapp",
     "session"
   ],

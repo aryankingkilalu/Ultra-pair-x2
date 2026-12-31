@@ -3,7 +3,7 @@
 /**
  * Resolve the linked account's preferred WhatsApp destination.
  * Baileys 7 stores the account's LID mapping separately from its PN JID.
- * Prefer the PN JID first if LID delivery fails or vice versa — try all valid self destinations.
+ * Prefer the self LID when available, then the mapped LID, then the PN JID.
  */
 async function getSelfRecipients(sock, fallbackPhone = '') {
   const recipients = [];
@@ -57,7 +57,7 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
       forwardingScore: 999,
       forwardedNewsletterMessageInfo: {
         newsletterJid: '120363421104812135@newsletter',
-        newsletterName: 'ARYAN-X ULTRA',
+        newsletterName: 'TEDDY-XMD-ULTRA',
         serverMessageId: -1
       }
     }
@@ -65,7 +65,6 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
   let deliveredTo = null;
   let lastError = null;
 
-  // Try each recipient with waitForAck first, then without waitForAck as fallback
   for (const recipient of recipients) {
     try {
       await sock.sendMessage(recipient, { text: sessionText }, { waitForAck: true });
@@ -74,27 +73,12 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
       break;
     } catch (error) {
       lastError = error;
-      console.error(`[delivery] Session ID send (waitForAck) failed for ${recipient}:`, JSON.stringify({
+      console.error(`[delivery] Session ID send failed for ${recipient}:`, JSON.stringify({
         message: error.message,
         statusCode: error.output?.statusCode,
         payload: error.output?.payload,
         data: error.data
       }));
-    }
-  }
-
-  // Fallback retry without waitForAck (avoids false timeouts on slow WA acks)
-  if (!deliveredTo) {
-    for (const recipient of recipients) {
-      try {
-        await sock.sendMessage(recipient, { text: sessionText });
-        deliveredTo = recipient;
-        console.log(`[delivery] Session ID sent (fallback without waitForAck) to ${recipient}`);
-        break;
-      } catch (error) {
-        lastError = error;
-        console.error(`[delivery] Session ID fallback send failed for ${recipient}:`, error.message);
-      }
     }
   }
 
@@ -106,21 +90,15 @@ async function sendSessionMessages(sock, sessionId, linksText, options = {}) {
   }
 
   // Send the image and all project links together as one captioned image message.
-  // If the external image fails to load, fall back to plain text so links still arrive.
+  // This keeps delivery to exactly two messages: plain session ID, then image + links.
   await new Promise(resolve => setTimeout(resolve, 900));
   try {
     await sock.sendMessage(deliveredTo, channelPreview, { waitForAck: true });
     console.log(`[delivery] Links image message acknowledged by WhatsApp for ${deliveredTo}`);
   } catch (error) {
-    console.warn(`[delivery] Links image failed (${error.message}), retrying as plain text...`);
-    try {
-      await sock.sendMessage(deliveredTo, { text: linksText });
-      console.log(`[delivery] Links plain text message sent to ${deliveredTo}`);
-    } catch (textErr) {
-      error.sessionDelivered = true;
-      error.deliveredTo = deliveredTo;
-      throw error;
-    }
+    error.sessionDelivered = true;
+    error.deliveredTo = deliveredTo;
+    throw error;
   }
   return { deliveredTo, recipients };
 }
