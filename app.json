@@ -1,40 +1,28 @@
 {
-  "name": "ARYAN-X ULTRA",
-  "description": "ARYAN-X ULTRA WhatsApp Bot",
-  "logo": "https://i.ibb.co/nqsRcKDB/Xploader4.jpg",
+  "name": "ARYAN-X~ Session Server",
+  "description": "ARYAN-X~ WhatsApp session generator and session storage API",
+  "logo": "https://files.teddytech.store/f/3dff61ed-4b51-4725-b8e3-1eaa92b594fb.png",
+  "repository": "https://github.com/aryankingkilalu/ARYAN-MD",
   "keywords": [
+    "ARYAN-X~md",
     "whatsapp",
-    "bot",
-    "node",
-    "heroku",
-    "aryan-x-ultra"
+    "session"
   ],
-  "repository": "https://github.com/aryankingkilalu/Ultra-pair-x2",
-  "stack": "heroku-24",
-  "addons": [
-    {
-      "plan": "heroku-postgresql:essential-0"
-    }
-  ],
-  "scripts": {
-    "start": "node index.js"
-  },
-  "env": {
-    "SESSION_ID": {
-      "description": "ARYAN-X:~ session ID",
-      "value": "",
-      "required": true
-    }
-  },
+  "success_url": "/",
   "buildpacks": [
     {
-      "url": "heroku/nodejs"
-    },
-    {
-      "url": "https://github.com/heroku/heroku-buildpack-activestorage-preview"
-    },
-    {
-      "url": "https://github.com/clhuang/heroku-buildpack-webp-binaries.git"
+      "url": "https://github.com/heroku/heroku-buildpack-nodejs#latest"
     }
-  ]
+  ],
+  "env": {
+    "PORT": {
+      "description": "Port for web app.4000,5000,3000... any!",
+      "value": "50900",
+      "required": false
+    },
+    "DATABASE_URL": {
+      "description": "MongoDB Atlas or PostgreSQL connection URL used to persist sessions",
+      "required": true
+    }
+  }
 }

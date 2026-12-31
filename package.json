@@ -1,23 +1,29 @@
 {
-  "name": "aryan-x-ultra",
-  "version": "1.9.1",
-  "description": "ARYAN-X ULTRA WhatsApp Bot (Syntax-Clean + PostgreSQL Neon Ready)",
-  "main": "index.js",
-  "engines": {
-    "node": ">=20 <25"
-  },
+  "name": "ARYAN-X~-ultra-session-server",
+  "main": "./index.js",
+  "type": "commonjs",
   "scripts": {
     "start": "node index.js",
-    "stop": "pkill -f node || true",
-    "restart": "pkill -f node || true && npm start"
+    "stop": "pm2 stop aryanxmd-session",
+    "restart": "pm2 restart aryanxmd-session",
+    "test": "node --test"
   },
-  "author": "aryankingkilalu",
+  "author": "eminentboy11",
+  "license": "MIT",
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
-    "@whiskeysockets/baileys": "npm:@tristancage/baileys@6.8.1",
-    "axios": "^1.10.0",
-    "dotenv": "^16.5.0",
-    "express": "^4.19.2",
-    "pg": "^8.13.1",
-    "pino": "^8.14.1"
-  }
+    "body-parser": "^2.2.2",
+    "dotenv": "^17.3.1",
+    "express": "*",
+    "mongoose": "^9.3.0",
+    "pg": "^8.20.0",
+    "pino": "^10.3.1",
+    "pm2": "^6.0.14",
+    "qrcode": "^1.5.4",
+    "@innovatorssoft/baileys": "7.4.11"
+  },
+  "version": "2.0.0",
+  "description": "ARYAN-X~-ULTRA WhatsApp session generator with LID-aware delivery"
 }

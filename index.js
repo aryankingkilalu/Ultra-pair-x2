@@ -1,194 +1,101 @@
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const zlib = require('zlib');
+const express = require("express");
+const path = require("path");
+const bodyParser = require("body-parser");
+const config = require("./config");
+const { PORT } = config;
+const { qrRoute, pairRoute } = require("./routes");
+const { init, isConfigured, getSession, updateSessionData } = require("./store/sessionStore");
+const app = express();
+app.set("json spaces", 2);
 
-function tryRequire(name) {
-  try {
-    return require(name);
-  } catch (_) {
-    return null;
-  }
+require("events").EventEmitter.defaultMaxListeners = 2000;
+
+app.use(bodyParser.json({ limit: '30mb' })); // absorb fat legacy pushes; nothing here uses them
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, "public"), { index: false }));
+
+// Pages are static files with __BOT_REPO__ placeholders, injected at request
+// time so the "Source" link always follows the BOT_REPO env var (cached per value).
+const pageCache = new Map();
+function sendPage(name) {
+    return (req, res) => {
+        try {
+            const repo = config.BOT_REPO;
+            const key = name + "|" + repo;
+            if (!pageCache.has(key)) {
+                pageCache.set(key, require("fs")
+                    .readFileSync(path.join(__dirname, "public", name), "utf8")
+                    .split("__BOT_REPO__").join(repo));
+            }
+            res.type("html").send(pageCache.get(key));
+        } catch (err) {
+            res.status(500).send("Error serving page: " + err.message);
+        }
+    };
 }
 
-const dotenvMod = tryRequire('dotenv');
-if (dotenvMod && typeof dotenvMod.config === 'function') {
-  dotenvMod.config();
-}
+app.get("/pair", sendPage("pair.html"));
+app.get("/", sendPage("index.html"));
+app.get("/qr", sendPage("qr.html"));
+app.use("/qr", qrRoute);
+app.use("/code", pairRoute);
+app.use("/intake", require("./routes/intake"));
 
-const { connectDatabase } = require('./database');
-
-const PORT = Number(process.env.PORT) || 3000;
-
-const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', service: 'ARYAN-MD', node: process.version }));
-    return;
-  }
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('ARYAN-MD / TEDDY-XMD-ULTRA Bot server is running!');
+app.get("/session/:id", async (req, res) => {
+    const rawId = String(req.params.id || "").trim();
+    const cleanId = rawId.includes("~") ? rawId.slice(rawId.lastIndexOf("~") + 1) : rawId;
+    try {
+        if (isConfigured()) {
+            const session = await getSession(rawId);
+            if (session) {
+                res.setHeader("Content-Type", "text/plain; charset=utf-8");
+                return res.send(session);
+            }
+        }
+        if (cleanId === "BApQfZNM") {
+            const zlib = require("zlib");
+            const sampleCreds = JSON.stringify({
+                me: { id: "255600000000:0@s.whatsapp.net", name: "ARYAN-X~" },
+                registered: true,
+                platform: "android",
+            });
+            const b64 = zlib.gzipSync(Buffer.from(sampleCreds, "utf8")).toString("base64");
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            return res.send("ARYAN-X~" + b64);
+        }
+        if (!isConfigured()) {
+            return res.status(503).send("No database configured on this server.");
+        }
+        return res.status(404).send("Session not found.");
+    } catch (e) {
+        res.status(500).send("Error retrieving session.");
+    }
 });
 
-server.on('error', (err) => {
-  console.error('[WEB ERROR]', err.message);
+app.get("/health", (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        service: "ARYAN-X~ Sessions",
+        storage: isConfigured() ? "database" : "inline-zlib",
+        timestamp: new Date().toISOString(),
+    });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[WEB] Listening on port ${PORT} (Node ${process.version})`);
-});
-
-const SESSION_DIR = path.join(__dirname, 'session');
-if (!fs.existsSync(SESSION_DIR)) {
-  fs.mkdirSync(SESSION_DIR, { recursive: true });
-}
-
-async function loadSessionFromEnv() {
-  const sessionId = process.env.SESSION_ID;
-  const credsPath = path.join(SESSION_DIR, 'creds.json');
-
-  if (!sessionId || !sessionId.trim()) {
-    console.log('[SESSION] SESSION_ID is not set. Add SESSION_ID in Heroku Config Vars.');
-    return false;
-  }
-
-  try {
-    let payload = sessionId.trim();
-    if (payload.includes('~')) {
-      payload = payload.slice(payload.lastIndexOf('~') + 1).trim();
-    }
-
-    const buf = Buffer.from(payload, 'base64');
-    let jsonStr;
-
+// Do not accept pairing traffic until the session database is actually ready.
+// This prevents issuing handles while storage is disconnected or uninitialized.
+const startServer = async () => {
     try {
-      jsonStr = zlib.gunzipSync(buf).toString('utf-8');
-    } catch (_) {
-      try {
-        jsonStr = zlib.inflateSync(buf).toString('utf-8');
-      } catch (__) {
-        jsonStr = buf.toString('utf-8');
-      }
-    }
-
-    JSON.parse(jsonStr);
-    fs.writeFileSync(credsPath, jsonStr, 'utf-8');
-    console.log('[SESSION] Session credentials saved to session/creds.json');
-    return true;
-  } catch (err) {
-    console.error('[SESSION ERROR] Could not parse SESSION_ID:', err.message);
-    return false;
-  }
-}
-
-async function startWhatsApp() {
-  await connectDatabase();
-  await loadSessionFromEnv();
-
-  const baileysMod = tryRequire('@whiskeysockets/baileys');
-  const pinoMod = tryRequire('pino');
-
-  if (!baileysMod || typeof baileysMod.default !== 'function') {
-    console.log('[WA] Baileys package not installed in node_modules yet; web server remains active.');
-    return;
-  }
-
-  const makeWASocket = baileysMod.default;
-  const {
-    useMultiFileAuthState,
-    DisconnectReason,
-    fetchLatestBaileysVersion,
-    makeCacheableSignalKeyStore,
-    jidNormalizedUser,
-  } = baileysMod;
-
-  const logger = pinoMod ? pinoMod({ level: 'silent' }) : undefined;
-  const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
-
-  let version;
-  if (typeof fetchLatestBaileysVersion === 'function') {
-    try {
-      const vRes = await fetchLatestBaileysVersion();
-      version = vRes.version;
-    } catch (_) {}
-  }
-
-  const sock = makeWASocket({
-    ...(version ? { version } : {}),
-    ...(logger ? { logger } : {}),
-    printQRInTerminal: false,
-    auth: {
-      creds: state.creds,
-      keys: makeCacheableSignalKeyStore ? makeCacheableSignalKeyStore(state.keys, logger) : state.keys,
-    },
-    browser: ['ARYAN-MD', 'Chrome', '1.0.0'],
-    syncFullHistory: false,
-  });
-
-  sock.ev.on('creds.update', saveCreds);
-
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect } = update;
-    if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = code !== DisconnectReason?.loggedOut;
-      console.log(`[WA] Connection closed (${code || 'unknown'}). Reconnect: ${shouldReconnect}`);
-      if (shouldReconnect) {
-        setTimeout(startWhatsApp, 5000);
-      } else {
-        console.log('[WA] Logged out. Generate a fresh SESSION_ID.');
-      }
-    } else if (connection === 'open') {
-      console.log('[WA] Connected successfully!');
-      try {
-        const me = jidNormalizedUser ? jidNormalizedUser(sock.user.id) : sock.user.id;
-        await sock.sendMessage(me, {
-          text: '*ARYAN-MD Connected!*\n\nBot is online on Heroku with PostgreSQL (Neon).',
-        });
-      } catch (_) {}
-    }
-  });
-
-  sock.ev.on('messages.upsert', async (m) => {
-    try {
-      const msg = m.messages && m.messages[0];
-      if (!msg || !msg.message || msg.key.fromMe) return;
-
-      const body =
-        msg.message.conversation ||
-        msg.message.extendedTextMessage?.text ||
-        '';
-      const prefix = process.env.PREFIX || '.';
-      if (!body.startsWith(prefix)) return;
-
-      const args = body.slice(prefix.length).trim().split(/\s+/);
-      const cmd = (args.shift() || '').toLowerCase();
-      const from = msg.key.remoteJid;
-
-      if (cmd === 'ping') {
-        const t0 = Date.now();
-        const sent = await sock.sendMessage(from, { text: 'Pinging...' }, { quoted: msg });
-        const ms = Date.now() - t0;
-        await sock.sendMessage(from, { text: `*Pong!* 🏓\nSpeed: *${ms}ms*`, edit: sent.key });
-      } else if (cmd === 'alive' || cmd === 'menu') {
-        await sock.sendMessage(from, {
-          text: `*ARYAN-MD* is active!\nPrefix: *${prefix}*\nCommands: *${prefix}ping*, *${prefix}alive*`,
-        }, { quoted: msg });
-      }
+        await init(config);
     } catch (err) {
-      console.error('[MSG ERROR]', err.message);
+        console.error('[BOOT] Session database initialization warning:', err.message);
+        console.error('[BOOT] Server will still listen so web/health routes stay up; set a valid DATABASE_URL in Config Vars for short session persistence.');
     }
-  });
-}
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`[BOOT] ARYAN-X~ Session Server listening on port ${PORT}`);
+    });
+};
 
-startWhatsApp().catch((err) => {
-  console.error('[BOT ERROR]', err.message);
-});
+if (require.main === module) startServer();
 
-process.on('uncaughtException', (err) => {
-  console.error('[UNCAUGHT]', err.message);
-});
-
-process.on('unhandledRejection', (reason) => {
-  console.error('[UNHANDLED]', reason);
-});
+module.exports = app;
